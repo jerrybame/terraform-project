@@ -1,0 +1,88 @@
+name: AKS Deploy
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'aks/**'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'aks/**'
+  workflow_dispatch:
+
+env:
+  ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
+  ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
+  ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
+
+jobs:
+  deploy-staging:
+    name: Deploy AKS - Staging
+    runs-on: ubuntu-latest
+    environment: staging
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.5.0
+
+      - name: Terraform Init
+        run: terraform init
+        working-directory: aks
+
+      - name: Terraform Format Check
+        run: terraform fmt -check
+        working-directory: aks
+
+      - name: Terraform Validate
+        run: terraform validate
+        working-directory: aks
+
+      - name: Terraform Plan
+        run: terraform plan -var="environment=staging" -var="cluster_name=aks-group-one-staging" -var="resource_group_name=aks-group-one-staging-rg" -var="dns_prefix=aks-group-one-staging"
+        working-directory: aks
+
+      - name: Terraform Apply
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: terraform apply -auto-approve -var="environment=staging" -var="cluster_name=aks-group-one-staging" -var="resource_group_name=aks-group-one-staging-rg" -var="dns_prefix=aks-group-one-staging"
+        working-directory: aks
+
+  deploy-production:
+    name: Deploy AKS - Production
+    runs-on: ubuntu-latest
+    environment: production
+    needs: deploy-staging
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.5.0
+
+      - name: Terraform Init
+        run: terraform init
+        working-directory: aks
+
+      - name: Terraform Format Check
+        run: terraform fmt -check
+        working-directory: aks
+
+      - name: Terraform Validate
+        run: terraform validate
+        working-directory: aks
+
+      - name: Terraform Plan
+        run: terraform plan -var="environment=production" -var="cluster_name=aks-group-one-prod" -var="resource_group_name=aks-group-one-prod-rg" -var="dns_prefix=aks-group-one-prod"
+        working-directory: aks
+
+      - name: Terraform Apply
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: terraform apply -auto-approve -var="environment=production" -var="cluster_name=aks-group-one-prod" -var="resource_group_name=aks-group-one-prod-rg" -var="dns_prefix=aks-group-one-prod"
+        working-directory: aks
